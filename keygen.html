@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Keiba AI - 端末鍵の作成・公開鍵登録</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --primary: #4ade80;
+            --primary-glow: rgba(74, 222, 128, 0.4);
+            --card-bg: rgba(255, 255, 255, 0.04);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Outfit', 'Noto Sans JP', sans-serif;
+            background: radial-gradient(circle at top right, #1a2333, #0b0f19);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 24px 16px 60px;
+        }
+        .container {
+            max-width: 680px;
+            margin: 0 auto;
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 22px;
+        }
+        h1 {
+            font-size: 1.6rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #4ade80, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .nav-link {
+            color: var(--text-main);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 700;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: all 0.2s ease;
+        }
+        .nav-link:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 22px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+            margin-bottom: 16px;
+        }
+        .card h2 {
+            font-size: 1.1rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+        .desc {
+            font-size: 0.86rem;
+            color: var(--text-muted);
+            line-height: 1.65;
+            margin-bottom: 14px;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 14px;
+            width: 100%;
+            line-height: 1.45;
+        }
+        .badge-ok {
+            background: rgba(74, 222, 128, 0.12);
+            border: 1px solid rgba(74, 222, 128, 0.4);
+            color: #4ade80;
+        }
+        .badge-wait {
+            background: rgba(251, 191, 36, 0.12);
+            border: 1px solid rgba(251, 191, 36, 0.4);
+            color: #fbbf24;
+        }
+        .badge-err {
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #f87171;
+        }
+        label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.32);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 10px;
+            color: #f8fafc;
+            padding: 12px 14px;
+            font-size: 0.92rem;
+            outline: none;
+            font-family: inherit;
+        }
+        input[type="text"]:focus, textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 12px rgba(74, 222, 128, 0.2);
+        }
+        textarea.mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.78rem;
+            line-height: 1.45;
+            min-height: 148px;
+            resize: vertical;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 13px 16px;
+            border-radius: 12px;
+            border: none;
+            font-size: 0.94rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+        }
+        .btn:active { transform: scale(0.98); }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-primary {
+            background: linear-gradient(135deg, #4ade80, #10b981);
+            color: #052e16;
+            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+        }
+        .btn-primary:hover:not(:disabled) {
+            box-shadow: 0 6px 22px rgba(74, 222, 128, 0.5);
+        }
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.14);
+        }
+        .btn-github {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+        }
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.14);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+        }
+        .btn-row {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .inline-row {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+        .inline-row input[type="text"] {
+            flex: 1;
+        }
+        .inline-row .btn {
+            width: auto;
+            white-space: nowrap;
+            padding: 0 16px;
+        }
+        .fp-box {
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+        }
+        .fp-short {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #4ade80;
+            letter-spacing: 0.06em;
+            margin: 4px 0 8px;
+        }
+        .fp-full {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            word-break: break-all;
+            line-height: 1.4;
+        }
+        .notes-list {
+            padding-left: 18px;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            line-height: 1.7;
+        }
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: #10b981;
+            color: #052e16;
+            font-weight: 800;
+            font-size: 0.86rem;
+            padding: 10px 18px;
+            border-radius: 999px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            z-index: 9999;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        details {
+            margin-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding-top: 12px;
+        }
+        summary {
+            cursor: pointer;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            font-weight: 700;
+            user-select: none;
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔑 Keiba AI 端末鍵設定</h1>
+            <a href="./index.html" class="nav-link">🏇 予想ページへ</a>
+        </header>
+
+        <div id="unsupported-card" class="card hidden">
+            <h2>⚠️ この環境では鍵を作成できません</h2>
+            <div class="badge badge-err">
+                Web Crypto API または IndexedDB が利用できません（Secure Context が必要です）。
+            </div>
+            <p class="desc">
+                HTMLファイルを直接開いている場合（<code>file://</code>）や非対応ブラウザでは暗号鍵を生成できません。<br>
+                GitHub Pages（<code>https://...</code>）またはローカルサーバー（<code>http://localhost:8000/keygen.html</code>）から開いてください。
+            </p>
+        </div>
+
+        <div id="loading-card" class="card">
+            <p class="desc" style="margin-bottom:0;">端末内の鍵情報を確認しています...</p>
+        </div>
+
+        <!-- 鍵未生成時のビュー -->
+        <div id="create-card" class="card hidden">
+            <h2>1. この端末専用の暗号鍵を作成する</h2>
+            <p class="desc">
+                ブラウザの Web Crypto API（RSA-OAEP 2048bit）を使って鍵ペアを生成します。<br>
+                秘密鍵は <strong><code>extractable: false</code>（取り出し不可）</strong> としてこの端末の IndexedDB にのみ安全に保存され、外部へ送信されることはありません。
+            </p>
+            <label for="input-device-label">端末・ユーザー名（管理者が誰の端末か判別するための名前）</label>
+            <input type="text" id="input-device-label" placeholder="例: 山田 iPhone / 自宅PC Chrome" maxlength="60" />
+            <div class="btn-row">
+                <button id="btn-generate" type="button" class="btn btn-primary">
+                    🔐 この端末の鍵ペアを作成する
+                </button>
+            </div>
+        </div>
+
+        <!-- 鍵生成済み時のビュー -->
+        <div id="key-info-card" class="card hidden">
+            <h2>この端末の登録状態と公開鍵</h2>
+            <div id="approval-badge" class="badge badge-wait">
+                ⏳ 承認状態を確認中...
+            </div>
+
+            <div id="approved-action-wrap" class="btn-row hidden" style="margin-top:0; margin-bottom:14px;">
+                <a href="./index.html" class="btn btn-primary">🏇 予想ページ (index.html) を開く</a>
+            </div>
+
+            <div class="fp-box">
+                <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">短縮指紋（管理者との本人確認用）</div>
+                <div id="fp-short-text" class="fp-short">----</div>
+                <div style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">SHA-256 指紋</div>
+                <div id="fp-full-text" class="fp-full">----</div>
+                <div id="extractable-text" style="font-size:0.72rem; color:#94a3b8; margin-top:6px;"></div>
+            </div>
+
+            <label for="edit-device-label">端末・ユーザー名（申請JSONに含めるラベル）</label>
+            <div class="inline-row" style="margin-bottom:14px;">
+                <input type="text" id="edit-device-label" placeholder="例: 山田 iPhone" maxlength="60" />
+                <button id="btn-save-label" type="button" class="btn btn-secondary">ラベル更新</button>
+            </div>
+
+            <label for="pubkey-payload">管理者に送信する公開鍵データ（公開鍵のみ・秘密鍵は含まれません）</label>
+            <textarea id="pubkey-payload" class="mono" readonly onclick="this.select()"></textarea>
+
+            <div class="btn-row">
+                <button id="btn-copy-payload" type="button" class="btn btn-primary">
+                    📋 公開鍵データをコピー（LINE・メール送信用）
+                </button>
+                <a id="btn-github-issue" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-github">
+                    🐙 GitHub Issue で登録申請を作成
+                </a>
+                <button id="btn-recheck" type="button" class="btn btn-secondary">
+                    🔄 承認状態を再確認する
+                </button>
+            </div>
+
+            <details>
+                <summary>高度な操作・鍵の再生成</summary>
+                <p class="desc" style="margin-top:10px;">
+                    鍵を再生成すると、現在の端末内に保存されている秘密鍵は削除され、再承認されるまで予想ページを閲覧できなくなります。
+                </p>
+                <button id="btn-reset-key" type="button" class="btn btn-danger">
+                    ⚠️ 鍵を再生成する（既存キー破棄・再承認が必要）
+                </button>
+            </details>
+        </div>
+
+        <div class="card">
+            <h2>ご注意事項</h2>
+            <ul class="notes-list">
+                <li>秘密鍵はブラウザごとの IndexedDB に保存されます。<strong>Safari・Chrome・iPhoneの「ホーム画面に追加」したアプリはそれぞれ別の保存領域</strong>となるため、普段閲覧するブラウザで鍵を作成してください。</li>
+                <li>ブラウザの「Webサイトデータを消去」を行うと秘密鍵も消去されます。その場合は再度鍵を作成して管理者に承認を依頼してください。</li>
+                <li>公開鍵を登録しただけではまだ閲覧できません。管理者が公開鍵を確認・承認して暗号化ビルドが更新されると閲覧できるようになります。</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">コピーしました</div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const DB_NAME = 'keiba_crypto_db';
+            const DB_VERSION = 1;
+            const STORE_NAME = 'keys';
+            const KEY_ID = 'primary';
+            const DEFAULT_PUBLIC_REPO = 'tohshin/keiba_yoso';
+
+            function resolveGithubRepo() {
+                const host = window.location.hostname || '';
+                if (host.toLowerCase().endsWith('.github.io')) {
+                    const owner = host.slice(0, -'.github.io'.length);
+                    const firstSeg = (window.location.pathname || '').split('/').filter(Boolean)[0];
+                    if (owner && firstSeg && !firstSeg.endsWith('.html')) {
+                        return `${owner}/${firstSeg}`;
+                    }
+                }
+                if (DEFAULT_PUBLIC_REPO && !DEFAULT_PUBLIC_REPO.startsWith('__')) {
+                    return DEFAULT_PUBLIC_REPO;
+                }
+                return 'tohshin/keiba-pages';
+            }
+
+            const GITHUB_REPO = resolveGithubRepo();
+
+            const unsupportedCard = document.getElementById('unsupported-card');
+            const loadingCard = document.getElementById('loading-card');
+            const createCard = document.getElementById('create-card');
+            const keyInfoCard = document.getElementById('key-info-card');
+            const inputDeviceLabel = document.getElementById('input-device-label');
+            const editDeviceLabel = document.getElementById('edit-device-label');
+            const btnGenerate = document.getElementById('btn-generate');
+            const btnSaveLabel = document.getElementById('btn-save-label');
+            const btnCopyPayload = document.getElementById('btn-copy-payload');
+            const btnGithubIssue = document.getElementById('btn-github-issue');
+            const btnRecheck = document.getElementById('btn-recheck');
+            const btnResetKey = document.getElementById('btn-reset-key');
+            const approvalBadge = document.getElementById('approval-badge');
+            const approvedActionWrap = document.getElementById('approved-action-wrap');
+            const fpShortText = document.getElementById('fp-short-text');
+            const fpFullText = document.getElementById('fp-full-text');
+            const extractableText = document.getElementById('extractable-text');
+            const pubkeyPayload = document.getElementById('pubkey-payload');
+            const toastEl = document.getElementById('toast');
+
+            let currentRecord = null;
+            let toastTimer = null;
+
+            function showToast(msg) {
+                toastEl.textContent = msg;
+                toastEl.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+            }
+
+            function bytesToBase64(bytes) {
+                const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+                let bin = '';
+                const chunkSize = 0x8000;
+                for (let i = 0; i < arr.length; i += chunkSize) {
+                    bin += String.fromCharCode.apply(null, arr.subarray(i, i + chunkSize));
+                }
+                return btoa(bin);
+            }
+
+            function bytesToHex(bytes) {
+                const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+                return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+            }
+
+            function formatShortFp(fp) {
+                const head = (fp || '').slice(0, 16).toUpperCase();
+                return head.match(/.{1,4}/g)?.join('-') || head;
+            }
+
+            function openCryptoDb() {
+                return new Promise((resolve, reject) => {
+                    const req = indexedDB.open(DB_NAME, DB_VERSION);
+                    req.onupgradeneeded = () => {
+                        const db = req.result;
+                        if (!db.objectStoreNames.contains(STORE_NAME)) {
+                            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+                });
+            }
+
+            async function getStoredKey() {
+                const db = await openCryptoDb();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const req = tx.objectStore(STORE_NAME).get(KEY_ID);
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => reject(req.error || new Error('IndexedDB get failed'));
+                    tx.oncomplete = () => db.close();
+                });
+            }
+
+            async function putStoredKey(record) {
+                const db = await openCryptoDb();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const req = tx.objectStore(STORE_NAME).put(record);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => reject(req.error || new Error('IndexedDB put failed'));
+                    tx.oncomplete = () => db.close();
+                });
+            }
+
+            async function deleteStoredKey() {
+                const db = await openCryptoDb();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const req = tx.objectStore(STORE_NAME).delete(KEY_ID);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => reject(req.error || new Error('IndexedDB delete failed'));
+                    tx.oncomplete = () => db.close();
+                });
+            }
+
+            function buildSubmissionJson(record) {
+                return JSON.stringify({
+                    label: record.label || '',
+                    fingerprint: record.fingerprint,
+                    createdAt: record.createdAt,
+                    spki: record.spkiBase64
+                }, null, 2);
+            }
+
+            function buildGithubIssueUrl(record, payloadText) {
+                const shortFp = formatShortFp(record.fingerprint);
+                const labelPart = record.label ? record.label : '未設定端末';
+                const title = `[端末登録申請] ${labelPart} (${shortFp})`;
+                const body = [
+                    '以下の端末の公開鍵登録を申請します。',
+                    '',
+                    `- 端末名: ${labelPart}`,
+                    `- 短縮指紋: \`${shortFp}\``,
+                    `- 作成日時: ${record.createdAt}`,
+                    '',
+                    '```json',
+                    payloadText,
+                    '```'
+                ].join('\n');
+                return (
+                    `https://github.com/${GITHUB_REPO}/issues/new?title=${encodeURIComponent(title)}` +
+                    `&body=${encodeURIComponent(body)}`
+                );
+            }
+
+            async function refreshApprovalStatus(record) {
+                approvalBadge.className = 'badge badge-wait';
+                approvalBadge.textContent = '⏳ 承認状態を確認しています...';
+                approvedActionWrap.classList.add('hidden');
+
+                try {
+                    const res = await fetch(`./keys.json?t=${Date.now()}`, { cache: 'no-store' });
+                    if (!res.ok) {
+                        throw new Error(`HTTP ${res.status}`);
+                    }
+                    const keysJson = await res.json();
+                    const map = keysJson && typeof keysJson.keys === 'object' ? keysJson.keys : {};
+                    if (Object.prototype.hasOwnProperty.call(map, record.fingerprint)) {
+                        approvalBadge.className = 'badge badge-ok';
+                        approvalBadge.textContent = '✅ 承認済み — この端末は登録されています';
+                        approvedActionWrap.classList.remove('hidden');
+                    } else {
+                        approvalBadge.className = 'badge badge-wait';
+                        approvalBadge.textContent = '⏳ 管理者承認待ち — 下の公開鍵を管理者に送信してください';
+                    }
+                } catch (err) {
+                    approvalBadge.className = 'badge badge-wait';
+                    approvalBadge.textContent = '⏳ 管理者承認待ち — 公開鍵を管理者に送信してください（keys.json未取得）';
+                }
+            }
+
+            function renderKeyRecord(record) {
+                currentRecord = record;
+                loadingCard.classList.add('hidden');
+                createCard.classList.add('hidden');
+                keyInfoCard.classList.remove('hidden');
+
+                const shortFp = formatShortFp(record.fingerprint);
+                fpShortText.textContent = shortFp;
+                fpFullText.textContent = record.fingerprint;
+                extractableText.textContent =
+                    `秘密鍵 extractable: ${record.privateKey && record.privateKey.extractable === false ? 'false (端末外へ取り出し不可)' : 'unknown'}`;
+                editDeviceLabel.value = record.label || '';
+
+                const payloadText = buildSubmissionJson(record);
+                pubkeyPayload.value = payloadText;
+                btnGithubIssue.href = buildGithubIssueUrl(record, payloadText);
+
+                refreshApprovalStatus(record);
+            }
+
+            function renderCreateView() {
+                currentRecord = null;
+                loadingCard.classList.add('hidden');
+                keyInfoCard.classList.add('hidden');
+                createCard.classList.remove('hidden');
+            }
+
+            async function generateDeviceKeyPair(label) {
+                const keyPair = await crypto.subtle.generateKey(
+                    {
+                        name: 'RSA-OAEP',
+                        modulusLength: 2048,
+                        publicExponent: new Uint8Array([1, 0, 1]),
+                        hash: 'SHA-256'
+                    },
+                    false,
+                    ['wrapKey', 'unwrapKey', 'encrypt', 'decrypt']
+                );
+
+                if (!keyPair || !keyPair.privateKey || keyPair.privateKey.extractable !== false) {
+                    throw new Error('秘密鍵が extractable: false として生成されませんでした。');
+                }
+
+                const spkiBuffer = await crypto.subtle.exportKey('spki', keyPair.publicKey);
+                const digestBuffer = await crypto.subtle.digest('SHA-256', spkiBuffer);
+                const spkiBase64 = bytesToBase64(spkiBuffer);
+                const fingerprint = bytesToHex(digestBuffer);
+
+                const record = {
+                    id: KEY_ID,
+                    privateKey: keyPair.privateKey,
+                    publicKey: keyPair.publicKey,
+                    spkiBase64,
+                    fingerprint,
+                    label: (label || '').trim(),
+                    createdAt: new Date().toISOString()
+                };
+
+                await putStoredKey(record);
+                return record;
+            }
+
+            async function copyText(text) {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        return true;
+                    } catch (_) {
+                        // Fall through to execCommand fallback
+                    }
+                }
+                pubkeyPayload.focus();
+                pubkeyPayload.select();
+                pubkeyPayload.setSelectionRange(0, text.length);
+                try {
+                    return document.execCommand('copy');
+                } catch (_) {
+                    return false;
+                }
+            }
+
+            btnGenerate.addEventListener('click', async () => {
+                btnGenerate.disabled = true;
+                btnGenerate.textContent = '⏳ 鍵ペアを生成中...';
+                try {
+                    const record = await generateDeviceKeyPair(inputDeviceLabel.value);
+                    renderKeyRecord(record);
+                    showToast('端末専用の鍵ペアを作成しました');
+                } catch (err) {
+                    alert('鍵の生成に失敗しました: ' + (err && err.message ? err.message : err));
+                } finally {
+                    btnGenerate.disabled = false;
+                    btnGenerate.textContent = '🔐 この端末の鍵ペアを作成する';
+                }
+            });
+
+            btnSaveLabel.addEventListener('click', async () => {
+                if (!currentRecord) return;
+                const updated = Object.assign({}, currentRecord, {
+                    label: editDeviceLabel.value.trim()
+                });
+                try {
+                    await putStoredKey(updated);
+                    renderKeyRecord(updated);
+                    showToast('端末名を更新しました');
+                } catch (err) {
+                    alert('保存に失敗しました: ' + err.message);
+                }
+            });
+
+            btnCopyPayload.addEventListener('click', async () => {
+                const ok = await copyText(pubkeyPayload.value);
+                if (ok) {
+                    showToast('公開鍵データをコピーしました');
+                } else {
+                    showToast('テキスト欄から手動でコピーしてください');
+                }
+            });
+
+            btnRecheck.addEventListener('click', async () => {
+                if (!currentRecord) return;
+                await refreshApprovalStatus(currentRecord);
+                showToast('承認状態を確認しました');
+            });
+
+            btnResetKey.addEventListener('click', async () => {
+                const confirmed = confirm(
+                    '現在の秘密鍵を削除して新しい鍵ペアを作成しますか？\n' +
+                    '既存の鍵は使えなくなり、管理者の再承認が必要になります。'
+                );
+                if (!confirmed) return;
+                try {
+                    await deleteStoredKey();
+                    inputDeviceLabel.value = (currentRecord && currentRecord.label) || '';
+                    renderCreateView();
+                    showToast('既存の鍵を削除しました');
+                } catch (err) {
+                    alert('削除に失敗しました: ' + err.message);
+                }
+            });
+
+            async function init() {
+                if (!window.isSecureContext || !window.crypto || !window.crypto.subtle || !window.indexedDB) {
+                    loadingCard.classList.add('hidden');
+                    unsupportedCard.classList.remove('hidden');
+                    return;
+                }
+                try {
+                    const existing = await getStoredKey();
+                    if (existing && existing.privateKey && existing.fingerprint && existing.spkiBase64) {
+                        renderKeyRecord(existing);
+                    } else {
+                        renderCreateView();
+                    }
+                } catch (err) {
+                    loadingCard.classList.add('hidden');
+                    unsupportedCard.classList.remove('hidden');
+                    console.error('[keygen] Init error:', err);
+                }
+            }
+
+            init();
+        })();
+    </script>
+</body>
+</html>
