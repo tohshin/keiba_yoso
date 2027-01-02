@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Keiba AI Predictions</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet"></noscript>
+    <style id="crypto-shell-style">
+        :root {
+            --bg-color: #0b0f19;
+            --primary: #4ade80;
+            --primary-glow: rgba(74, 222, 128, 0.4);
+            --card-bg: rgba(255, 255, 255, 0.04);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Outfit', 'Noto Sans JP', sans-serif;
+            background: radial-gradient(circle at top right, #1a2333, #0b0f19);
+            color: var(--text-main);
+            min-height: 100vh;
+        }
+        #crypto-auth-shell {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 16px;
+        }
+        .shell-card {
+            width: 100%;
+            max-width: 460px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 22px;
+            padding: 28px 24px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+            text-align: center;
+        }
+        .shell-title {
+            font-size: 1.55rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #4ade80, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .shell-subtitle {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 10px;
+        }
+        .shell-desc {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.65;
+            margin-bottom: 18px;
+        }
+        .shell-meta {
+            background: rgba(0, 0, 0, 0.32);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 18px;
+            text-align: left;
+            font-size: 0.8rem;
+            line-height: 1.55;
+        }
+        .shell-fp {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 1rem;
+            font-weight: 800;
+            color: #4ade80;
+            letter-spacing: 0.05em;
+            margin-top: 2px;
+        }
+        .shell-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .shell-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 13px 16px;
+            border-radius: 12px;
+            border: none;
+            font-size: 0.92rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 0.15s ease, box-shadow 0.2s ease;
+        }
+        .shell-btn:active { transform: scale(0.98); }
+        .shell-btn-primary {
+            background: linear-gradient(135deg, #4ade80, #10b981);
+            color: #052e16;
+            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+        }
+        .shell-btn-secondary {
+            background: rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+        .spinner {
+            width: 34px;
+            height: 34px;
+            margin: 8px auto 16px;
+            border-radius: 50%;
+            border: 3px solid rgba(74, 222, 128, 0.2);
+            border-top-color: #4ade80;
+            animation: spin 0.85s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="crypto-auth-shell">
+        <div class="shell-card" id="shell-card">
+            <div class="shell-title">Keiba AI</div>
+            <div class="spinner" id="shell-spinner"></div>
+            <div class="shell-subtitle" id="shell-status-title">端末鍵を確認しています...</div>
+            <p class="shell-desc" id="shell-status-desc">
+                IndexedDB 内の秘密鍵で復号準備を行っています。
+            </p>
+            <div class="shell-meta" id="shell-meta" style="display: none;"></div>
+            <div class="shell-actions" id="shell-actions"></div>
+        </div>
+    </div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js?v=11')
+                .then(reg => console.log('[SW] ServiceWorker registered with scope:', reg.scope))
+                .catch(err => console.warn('[SW] ServiceWorker registration failed:', err));
+        }
+
+        (function () {
+            'use strict';
+
+            const DB_NAME = 'keiba_crypto_db';
+            const DB_VERSION = 1;
+            const STORE_NAME = 'keys';
+            const KEY_ID = 'primary';
+
+            const CACHE_DB_NAME = 'keiba_enc_cache_db';
+            const CACHE_DB_VERSION = 1;
+            const CACHE_STORE_NAME = 'blobs';
+
+            let aesKey = null;
+            let currentBuildId = '';
+            let currentWrappedKeyB64 = '';
+            let deviceRecord = null;
+            const aesKeyByBuild = new Map();
+
+            window.__keibaUsingCachedData = window.__keibaUsingCachedData || false;
+            window.__keibaLastCachedTime = window.__keibaLastCachedTime || 0;
+            window.__keibaMarkCacheFallback = function (ts) {
+                window.__keibaUsingCachedData = true;
+                if (ts && (!window.__keibaLastCachedTime || ts > window.__keibaLastCachedTime)) {
+                    window.__keibaLastCachedTime = ts;
+                }
+                if (typeof window.updateOnlineStatus === 'function') {
+                    window.updateOnlineStatus();
+                }
+            };
+            window.__keibaClearCacheFallback = function () {
+                window.__keibaUsingCachedData = false;
+                if (typeof window.updateOnlineStatus === 'function') {
+                    window.updateOnlineStatus();
+                }
+            };
+
+            const shellEl = document.getElementById('crypto-auth-shell');
+            const spinnerEl = document.getElementById('shell-spinner');
+            const titleEl = document.getElementById('shell-status-title');
+            const descEl = document.getElementById('shell-status-desc');
+            const metaEl = document.getElementById('shell-meta');
+            const actionsEl = document.getElementById('shell-actions');
+
+            function setShellState({ spinning, title, desc, metaLines, actions }) {
+                if (spinnerEl) spinnerEl.style.display = spinning ? 'block' : 'none';
+                if (titleEl) titleEl.textContent = title || '';
+                if (descEl) descEl.textContent = desc || '';
+
+                if (metaEl) {
+                    metaEl.innerHTML = '';
+                    if (metaLines && metaLines.length > 0) {
+                        metaEl.style.display = 'block';
+                        metaLines.forEach(item => {
+                            const row = document.createElement('div');
+                            const lbl = document.createElement('span');
+                            lbl.style.color = '#94a3b8';
+                            lbl.textContent = item.label + ': ';
+                            row.appendChild(lbl);
+
+                            const val = document.createElement(item.mono ? 'div' : 'span');
+                            if (item.mono) val.className = 'shell-fp';
+                            else val.style.fontWeight = '700';
+                            val.textContent = item.value;
+                            row.appendChild(val);
+                            metaEl.appendChild(row);
+                        });
+                    } else {
+                        metaEl.style.display = 'none';
+                    }
+                }
+
+                if (actionsEl) {
+                    actionsEl.innerHTML = '';
+                    (actions || []).forEach(act => {
+                        if (act.href) {
+                            const a = document.createElement('a');
+                            a.href = act.href;
+                            a.className = 'shell-btn ' + (act.primary ? 'shell-btn-primary' : 'shell-btn-secondary');
+                            a.textContent = act.text;
+                            actionsEl.appendChild(a);
+                        } else {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'shell-btn ' + (act.primary ? 'shell-btn-primary' : 'shell-btn-secondary');
+                            btn.textContent = act.text;
+                            btn.addEventListener('click', act.onClick);
+                            actionsEl.appendChild(btn);
+                        }
+                    });
+                }
+            }
+
+            function formatShortFp(fp) {
+                const head = (fp || '').slice(0, 16).toUpperCase();
+                return head.match(/.{1,4}/g)?.join('-') || head;
+            }
+
+            function base64ToBytes(b64) {
+                const bin = atob(b64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) {
+                    bytes[i] = bin.charCodeAt(i);
+                }
+                return bytes;
+            }
+
+            function openCryptoDb() {
+                return new Promise((resolve, reject) => {
+                    const req = indexedDB.open(DB_NAME, DB_VERSION);
+                    req.onupgradeneeded = () => {
+                        const db = req.result;
+                        if (!db.objectStoreNames.contains(STORE_NAME)) {
+                            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+                });
+            }
+
+            async function getStoredKey() {
+                const db = await openCryptoDb();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const req = tx.objectStore(STORE_NAME).get(KEY_ID);
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => reject(req.error || new Error('IndexedDB get failed'));
+                    tx.oncomplete = () => db.close();
+                });
+            }
+
+            function openCacheDb() {
+                return new Promise((resolve, reject) => {
+                    const req = indexedDB.open(CACHE_DB_NAME, CACHE_DB_VERSION);
+                    req.onupgradeneeded = () => {
+                        const db = req.result;
+                        if (!db.objectStoreNames.contains(CACHE_STORE_NAME)) {
+                            db.createObjectStore(CACHE_STORE_NAME, { keyPath: 'path' });
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error || new Error('Cache IndexedDB open failed'));
+                });
+            }
+
+            async function getEncCacheEntry(path) {
+                try {
+                    const db = await openCacheDb();
+                    return await new Promise((resolve) => {
+                        const tx = db.transaction(CACHE_STORE_NAME, 'readonly');
+                        const req = tx.objectStore(CACHE_STORE_NAME).get(path);
+                        req.onsuccess = () => resolve(req.result || null);
+                        req.onerror = () => resolve(null);
+                        tx.oncomplete = () => db.close();
+                    });
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            async function putEncCacheEntry(entry) {
+                try {
+                    const db = await openCacheDb();
+                    await new Promise((resolve) => {
+                        const tx = db.transaction(CACHE_STORE_NAME, 'readwrite');
+                        tx.objectStore(CACHE_STORE_NAME).put(entry);
+                        tx.oncomplete = () => {
+                            db.close();
+                            resolve();
+                        };
+                        tx.onerror = () => {
+                            db.close();
+                            resolve();
+                        };
+                    });
+                } catch (e) {
+                    console.warn('[cache] Failed to write enc cache:', e);
+                }
+            }
+
+            async function fetchWithTimeout(url, opts = {}, timeoutMs) {
+                const effectiveMs = typeof timeoutMs === 'number'
+                    ? timeoutMs
+                    : (navigator.onLine === false ? 1500 : 8000);
+                const controller = new AbortController();
+                const timerId = setTimeout(() => controller.abort(), effectiveMs);
+                try {
+                    return await fetch(url, { ...opts, signal: controller.signal });
+                } finally {
+                    clearTimeout(timerId);
+                }
+            }
+
+            async function unwrapKeyForBuild(wrappedB64, buildId) {
+                const cacheKey = `${buildId || ''}:${wrappedB64}`;
+                if (aesKeyByBuild.has(cacheKey)) {
+                    return aesKeyByBuild.get(cacheKey);
+                }
+                const wrappedBytes = base64ToBytes(wrappedB64);
+                const key = await crypto.subtle.unwrapKey(
+                    'raw',
+                    wrappedBytes,
+                    deviceRecord.privateKey,
+                    { name: 'RSA-OAEP' },
+                    { name: 'AES-GCM', length: 256 },
+                    false,
+                    ['decrypt']
+                );
+                aesKeyByBuild.set(cacheKey, key);
+                return key;
+            }
+
+            async function decryptBufferWithKey(buf, key) {
+                if (!key) throw new Error('AES key is not initialized');
+                if (buf.byteLength < 28) {
+                    throw new Error('暗号化データの形式が不正です。');
+                }
+                const iv = new Uint8Array(buf, 0, 12);
+                const ct = new Uint8Array(buf, 12);
+                return await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+            }
+
+            async function unwrapBuildKey(forceReload) {
+                const fetchOpts = forceReload ? { cache: 'no-store' } : { cache: 'no-store' };
+                try {
+                    const res = await fetchWithTimeout(`./keys.json?t=${Date.now()}`, fetchOpts);
+                    if (!res.ok) {
+                        throw Object.assign(new Error(`keys.json の取得に失敗しました (HTTP ${res.status})`), {
+                            code: 'KEYS_FETCH_FAILED'
+                        });
+                    }
+                    const keysJson = await res.json();
+                    const map = keysJson && typeof keysJson.keys === 'object' ? keysJson.keys : {};
+                    const wrappedB64 = map[deviceRecord.fingerprint];
+                    if (!wrappedB64) {
+                        throw Object.assign(new Error('この端末の公開鍵はまだ承認されていません。'), {
+                            code: 'UNAPPROVED'
+                        });
+                    }
+                    const bId = keysJson.buildId || '';
+                    aesKey = await unwrapKeyForBuild(wrappedB64, bId);
+                    currentBuildId = bId;
+                    currentWrappedKeyB64 = wrappedB64;
+
+                    if (res.headers.get('x-sw-from-cache') === 'true') {
+                        const swTs = parseInt(res.headers.get('x-sw-cached-time') || '0', 10);
+                        window.__keibaMarkCacheFallback(swTs || 0);
+                    } else {
+                        await putEncCacheEntry({
+                            path: 'keys.json',
+                            keysJson,
+                            updatedAt: Date.now()
+                        });
+                    }
+                } catch (err) {
+                    if (err && err.code === 'UNAPPROVED') {
+                        throw err;
+                    }
+                    const cached = await getEncCacheEntry('keys.json');
+                    const map = cached && cached.keysJson && typeof cached.keysJson.keys === 'object'
+                        ? cached.keysJson.keys
+                        : null;
+                    const wrappedB64 = map ? map[deviceRecord.fingerprint] : null;
+                    if (wrappedB64) {
+                        const bId = cached.keysJson.buildId || '';
+                        aesKey = await unwrapKeyForBuild(wrappedB64, bId);
+                        currentBuildId = bId;
+                        currentWrappedKeyB64 = wrappedB64;
+                        window.__keibaMarkCacheFallback(cached.updatedAt || 0);
+                        return;
+                    }
+                    throw Object.assign(
+                        new Error((err && err.message) || 'keys.json の取得に失敗しました。'),
+                        { code: 'KEYS_FETCH_FAILED' }
+                    );
+                }
+            }
+
+            async function fetchAndDecryptBytes(relUrl, optional) {
+                const cachePath = String(relUrl).replace(/^\.\//, '').replace(/^\//, '').split('?')[0];
+                const buildFetchUrl = (bust) => {
+                    const base = relUrl.startsWith('./') ? relUrl : './' + relUrl.replace(/^\//, '');
+                    const params = [];
+                    if (currentBuildId) params.push('v=' + encodeURIComponent(currentBuildId));
+                    if (bust) params.push('t=' + Date.now());
+                    return params.length ? `${base}?${params.join('&')}` : base;
+                };
+
+                let lastError = null;
+                try {
+                    const res = await fetchWithTimeout(buildFetchUrl(false));
+                    if (res.status === 404 && optional) {
+                        return null;
+                    }
+                    if (!res.ok) {
+                        throw new Error(`データ取得に失敗しました: ${relUrl} (HTTP ${res.status})`);
+                    }
+
+                    const fromSwCache = res.headers.get('x-sw-from-cache') === 'true';
+                    const swTs = parseInt(res.headers.get('x-sw-cached-time') || '0', 10);
+                    const buf = await res.arrayBuffer();
+
+                    try {
+                        const plainBuf = await decryptBufferWithKey(buf, aesKey);
+                        if (fromSwCache) {
+                            window.__keibaMarkCacheFallback(swTs || 0);
+                            if (currentWrappedKeyB64) {
+                                const existing = await getEncCacheEntry(cachePath);
+                                if (!existing) {
+                                    await putEncCacheEntry({
+                                        path: cachePath,
+                                        buildId: currentBuildId,
+                                        wrappedKeyB64: currentWrappedKeyB64,
+                                        cipherBytes: new Uint8Array(buf),
+                                        updatedAt: swTs || Date.now()
+                                    });
+                                }
+                            }
+                        } else if (currentWrappedKeyB64) {
+                            await putEncCacheEntry({
+                                path: cachePath,
+                                buildId: currentBuildId,
+                                wrappedKeyB64: currentWrappedKeyB64,
+                                cipherBytes: new Uint8Array(buf),
+                                updatedAt: Date.now()
+                            });
+                        }
+                        return plainBuf;
+                    } catch (decErr) {
+                        // ビルド更新直後などでキーがローテーションされた場合、1回だけ keys.json を再取得して再試行
+                        if (!fromSwCache && navigator.onLine) {
+                            await unwrapBuildKey(true);
+                            const retryRes = await fetchWithTimeout(buildFetchUrl(true), { cache: 'no-store' });
+                            if (retryRes.status === 404 && optional) return null;
+                            if (!retryRes.ok) {
+                                throw new Error(`データ取得に失敗しました: ${relUrl} (HTTP ${retryRes.status})`);
+                            }
+                            const retryFromSwCache = retryRes.headers.get('x-sw-from-cache') === 'true';
+                            const retrySwTs = parseInt(retryRes.headers.get('x-sw-cached-time') || '0', 10);
+                            const retryBuf = await retryRes.arrayBuffer();
+                            const retryPlain = await decryptBufferWithKey(retryBuf, aesKey);
+                            if (retryFromSwCache) {
+                                window.__keibaMarkCacheFallback(retrySwTs || 0);
+                            } else if (currentWrappedKeyB64) {
+                                await putEncCacheEntry({
+                                    path: cachePath,
+                                    buildId: currentBuildId,
+                                    wrappedKeyB64: currentWrappedKeyB64,
+                                    cipherBytes: new Uint8Array(retryBuf),
+                                    updatedAt: Date.now()
+                                });
+                            }
+                            return retryPlain;
+                        }
+                        throw decErr;
+                    }
+                } catch (err) {
+                    lastError = err;
+                }
+
+                // 通信失敗・タイムアウト・SW不整合時は IndexedDB の最終保存済み暗号キャッシュから復号
+                const cachedEntry = await getEncCacheEntry(cachePath);
+                if (cachedEntry && cachedEntry.cipherBytes && cachedEntry.wrappedKeyB64) {
+                    try {
+                        const entryKey = await unwrapKeyForBuild(cachedEntry.wrappedKeyB64, cachedEntry.buildId || '');
+                        const cb = cachedEntry.cipherBytes;
+                        const cipherBuf = cb instanceof ArrayBuffer
+                            ? cb
+                            : cb.buffer.slice(cb.byteOffset, cb.byteOffset + cb.byteLength);
+                        const plainBuf = await decryptBufferWithKey(cipherBuf, entryKey);
+                        window.__keibaMarkCacheFallback(cachedEntry.updatedAt || 0);
+                        return plainBuf;
+                    } catch (cacheErr) {
+                        console.warn('[cache] Failed to decrypt cached entry for ' + cachePath + ':', cacheErr);
+                    }
+                }
+
+                if (optional) {
+                    return null;
+                }
+                throw lastError || new Error(`データ取得に失敗しました: ${relUrl}`);
+            }
+
+            function injectDecryptedApp(htmlText) {
+                const parser = new DOMParser();
+                const parsed = parser.parseFromString(htmlText, 'text/html');
+
+                if (parsed.title) {
+                    document.title = parsed.title;
+                }
+
+                // Inject styles and stylesheet links from decrypted head
+                const headNodes = Array.from(parsed.head.children);
+                for (const node of headNodes) {
+                    const tag = node.tagName;
+                    if (tag === 'STYLE') {
+                        document.head.appendChild(document.importNode(node, true));
+                    } else if (tag === 'LINK') {
+                        const rel = (node.getAttribute('rel') || '').toLowerCase();
+                        const href = node.getAttribute('href') || '';
+                        const exists = Array.from(document.head.querySelectorAll('link')).some(
+                            el => el.getAttribute('href') === href
+                        );
+                        if (rel === 'stylesheet' && !exists) {
+                            document.head.appendChild(document.importNode(node, true));
+                        }
+                    }
+                }
+
+                // Remove loading/auth shell and old shell-only style
+                if (shellEl && shellEl.parentNode) {
+                    shellEl.parentNode.removeChild(shellEl);
+                }
+                const shellStyle = document.getElementById('crypto-shell-style');
+                if (shellStyle && shellStyle.parentNode) {
+                    shellStyle.parentNode.removeChild(shellStyle);
+                }
+
+                // Collect scripts from head and body, and append non-script DOM nodes first
+                const scriptsToRun = [];
+                for (const node of Array.from(parsed.head.children)) {
+                    if (node.tagName === 'SCRIPT') scriptsToRun.push(node);
+                }
+
+                for (const node of Array.from(parsed.body.childNodes)) {
+                    if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'SCRIPT') {
+                        scriptsToRun.push(node);
+                    } else {
+                        document.body.appendChild(document.importNode(node, true));
+                    }
+                }
+
+                // Execute scripts in global scope in order
+                for (const oldScript of scriptsToRun) {
+                    const newScript = document.createElement('script');
+                    for (const attr of Array.from(oldScript.attributes)) {
+                        newScript.setAttribute(attr.name, attr.value);
+                    }
+                    newScript.textContent = oldScript.textContent;
+                    document.body.appendChild(newScript);
+                }
+            }
+
+            async function unlockAndRender() {
+                setShellState({
+                    spinning: true,
+                    title: '端末鍵で復号しています...',
+                    desc: 'ブラウザ内の秘密鍵で AES 鍵を取り出し、コンテンツを復号しています。'
+                });
+
+                try {
+                    await unwrapBuildKey(true);
+                } catch (err) {
+                    if (err && err.code === 'UNAPPROVED') {
+                        setShellState({
+                            spinning: false,
+                            title: '⏳ この端末の鍵はまだ承認されていません',
+                            desc: '鍵作成ページから公開鍵を管理者へ送信し、承認・ビルド完了後に再度お試しください。',
+                            metaLines: [
+                                { label: '端末名', value: deviceRecord.label || '(未設定)' },
+                                { label: '短縮指紋', value: formatShortFp(deviceRecord.fingerprint), mono: true }
+                            ],
+                            actions: [
+                                { text: '🔄 再確認する', primary: true, onClick: unlockAndRender },
+                                { text: '📋 鍵作成ページで公開鍵を確認・再送する', href: './keygen.html', primary: false }
+                            ]
+                        });
+                        return;
+                    }
+                    setShellState({
+                        spinning: false,
+                        title: '⚠️ 鍵情報の読み込みに失敗しました',
+                        desc: (err && err.message) ? err.message : 'keys.json を読み込めませんでした。',
+                        actions: [
+                            { text: '🔄 再試行する', primary: true, onClick: unlockAndRender },
+                            { text: '🔑 鍵作成ページを開く', href: './keygen.html', primary: false }
+                        ]
+                    });
+                    return;
+                }
+
+                window.__keibaFetchJson = async function (relPath, opts = {}) {
+                    const normalized = './' + String(relPath).replace(/^\.\//, '') + '.enc';
+                    const plainBuf = await fetchAndDecryptBytes(normalized, Boolean(opts.optional));
+                    if (!plainBuf) return null;
+                    const text = new TextDecoder('utf-8').decode(plainBuf);
+                    return JSON.parse(text);
+                };
+
+                try {
+                    const contentBuf = await fetchAndDecryptBytes('./content.enc', false);
+                    const htmlText = new TextDecoder('utf-8').decode(contentBuf);
+                    injectDecryptedApp(htmlText);
+                } catch (err) {
+                    console.error('[viewer] Decryption error:', err);
+                    setShellState({
+                        spinning: false,
+                        title: '⚠️ コンテンツの復号に失敗しました',
+                        desc: (err && err.message) ? err.message : 'content.enc の復号に失敗しました。',
+                        metaLines: [
+                            { label: '短縮指紋', value: formatShortFp(deviceRecord.fingerprint), mono: true }
+                        ],
+                        actions: [
+                            { text: '🔄 再試行する', primary: true, onClick: unlockAndRender },
+                            { text: '🔑 鍵作成ページを確認する', href: './keygen.html', primary: false }
+                        ]
+                    });
+                }
+            }
+
+            async function bootstrap() {
+                if (!window.isSecureContext || !window.crypto || !window.crypto.subtle || !window.indexedDB) {
+                    const isFile = window.location.protocol === 'file:';
+                    setShellState({
+                        spinning: false,
+                        title: '⚠️ セキュア環境が必要です',
+                        desc: isFile
+                            ? 'HTMLファイルを直接（file://）開いているため暗号化APIを使用できません。run_server.bat を実行し、http://localhost:8000 または GitHub Pages (https://) で開いてください。'
+                            : 'このブラウザは Web Crypto API または IndexedDB に対応していません。',
+                        actions: []
+                    });
+                    return;
+                }
+
+                try {
+                    deviceRecord = await getStoredKey();
+                } catch (err) {
+                    setShellState({
+                        spinning: false,
+                        title: '⚠️ 端末ストレージの読み込みエラー',
+                        desc: 'IndexedDB から鍵を読み込めませんでした: ' + (err && err.message ? err.message : err),
+                        actions: [
+                            { text: '🔑 鍵作成ページを開く', href: './keygen.html', primary: true }
+                        ]
+                    });
+                    return;
+                }
+
+                if (!deviceRecord || !deviceRecord.privateKey || !deviceRecord.fingerprint) {
+                    setShellState({
+                        spinning: false,
+                        title: '🔐 公開鍵認証が必要です',
+                        desc: 'このサイトは許可された端末の秘密鍵でのみ復号・閲覧できます。まずは鍵作成ページでこの端末専用の鍵ペアを生成し、公開鍵を管理者に送信してください。',
+                        actions: [
+                            { text: '🔑 鍵作成ページで鍵を生成する', href: './keygen.html', primary: true }
+                        ]
+                    });
+                    return;
+                }
+
+                await unlockAndRender();
+            }
+
+            bootstrap();
+        })();
+    </script>
+</body>
+</html>
